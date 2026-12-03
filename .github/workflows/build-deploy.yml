@@ -56,7 +56,31 @@ jobs:
         run: |
           git submodule update --init --recursive
           grep -q '#include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp || sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
-          python3 -c 'import os,re; r="upstream-scpcb"; m={os.path.relpath(os.path.join(d,f),r).lower().replace("\\","/"):os.path.relpath(os.path.join(d,f),r).replace("\\","/") for d,_,fs in os.walk(r) for f in fs}; [open(os.path.join(d,f),"w",encoding="latin1").write(re.sub(r"(?i)(Include\s*)\"([^\"]+)\"",lambda x: f"{x.group(1)}\"{os.path.relpath(m[os.path.normpath(os.path.join(os.path.relpath(d,r),x.group(2))).replace(chr(92),\"/\").lstrip(\"./\").lower()],os.path.relpath(d,r)).replace(chr(92),\"/\")}\"" if os.path.normpath(os.path.join(os.path.relpath(d,r),x.group(2))).replace(chr(92),"/").lstrip("./").lower() in m else x.group(0),open(os.path.join(d,f),"r",encoding="latin1").read())) for d,_,fs in os.walk(r) for f in fs if f.lower().endswith(".bb")]'
+          python3 << 'EOF'
+          import os, re
+          root = "upstream-scpcb"
+          files = {}
+          for d, _, fs in os.walk(root):
+              for f in fs:
+                  rel = os.path.relpath(os.path.join(d, f), root).replace("\\", "/")
+                  files[rel.lower()] = rel
+          for d, _, fs in os.walk(root):
+              for f in fs:
+                  if f.lower().endswith(".bb"):
+                      p = os.path.join(d, f)
+                      txt = open(p, "r", encoding="latin1").read()
+                      cur = os.path.relpath(d, root).replace("\\", "/")
+                      def repl(m):
+                          inc = m.group(2).replace("\\", "/")
+                          cand = os.path.normpath(os.path.join(cur, inc)).replace("\\", "/").lstrip("./")
+                          if cand.lower() in files:
+                              real = os.path.relpath(files[cand.lower()], cur).replace("\\", "/")
+                              return f'{m.group(1)}"{real}"'
+                          return m.group(0)
+                      new_txt = re.sub(r'(?i)(Include\s*)"([^"]+)"', repl, txt)
+                      if new_txt != txt:
+                          open(p, "w", encoding="latin1").write(new_txt)
+          EOF
           python3 build.py
 
       - name: Save compiled blitz3d-ng and LLVM cache
