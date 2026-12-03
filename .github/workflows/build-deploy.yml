@@ -36,12 +36,13 @@ jobs:
       - name: Setup Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version: 'latest'
+          version: '3.1.74'
           actions-cache-folder: 'emsdk-cache'
 
       - name: Build game into webgame/
         run: |
           git submodule update --init --recursive
+          sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
           python3 build.py
 
       - name: Setup GitHub Pages
