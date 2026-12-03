@@ -39,10 +39,21 @@ jobs:
           version: '3.1.74'
           actions-cache-folder: 'emsdk-cache'
 
-      - name: Build game into webgame/
+      - name: Cache compiled blitz3d-ng and LLVM builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            blitz3d-ng/build
+            blitz3d-ng/_release*
+            blitz3d-ng/deps
+          key: blitz3d-linux-emsdk3174-v1
+          restore-keys: |
+            blitz3d-linux-
+
+      - name: Patch runtime.cpp and build game
         run: |
           git submodule update --init --recursive
-          sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
+          grep -q '#include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp || sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
           python3 build.py
 
       - name: Setup GitHub Pages
