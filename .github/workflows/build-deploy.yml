@@ -48,13 +48,14 @@ jobs:
             blitz3d-ng/build
             blitz3d-ng/_release*
             blitz3d-ng/deps
-          key: blitz3d-linux-latest-v1
+          key: blitz3d-linux-latest-v2
           restore-keys: |
             blitz3d-linux-latest-
 
       - name: Patch runtime.cpp, fix include casing, and build game
         run: |
           git submodule update --init --recursive
+          rm -rf blitz3d-ng/build/webgpu-emscripten-jspi-release/CMakeCache.txt blitz3d-ng/build/webgpu-emscripten-jspi-release/CMakeFiles
           grep -q '#include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp || sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
           python3 << 'EOF'
           import os, re
@@ -91,7 +92,7 @@ jobs:
             blitz3d-ng/build
             blitz3d-ng/_release*
             blitz3d-ng/deps
-          key: blitz3d-linux-latest-v1
+          key: blitz3d-linux-latest-v2
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
