@@ -36,25 +36,36 @@ jobs:
       - name: Setup Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version: '3.1.74'
+          version: 'latest'
           actions-cache-folder: 'emsdk-cache'
 
-      - name: Cache compiled blitz3d-ng and LLVM builds
-        uses: actions/cache@v4
+      - name: Restore compiled blitz3d-ng and LLVM cache
+        id: cache-blitz3d
+        uses: actions/cache/restore@v4
         with:
           path: |
             blitz3d-ng/build
             blitz3d-ng/_release*
             blitz3d-ng/deps
-          key: blitz3d-linux-emsdk3174-v1
+          key: blitz3d-linux-latest-v1
           restore-keys: |
-            blitz3d-linux-
+            blitz3d-linux-latest-
 
       - name: Patch runtime.cpp and build game
         run: |
           git submodule update --init --recursive
           grep -q '#include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp || sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
           python3 build.py
+
+      - name: Save compiled blitz3d-ng and LLVM cache (even on failure)
+        if: always() && steps.cache-blitz3d.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            blitz3d-ng/build
+            blitz3d-ng/_release*
+            blitz3d-ng/deps
+          key: blitz3d-linux-latest-v1
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
