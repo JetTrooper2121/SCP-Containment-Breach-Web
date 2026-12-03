@@ -1,80 +1,31 @@
-name: Build and Deploy SCP:CB Web
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
-
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build git autoconf libtool gettext autopoint gperf clang pkg-config libxml2-dev zlib1g-dev libgtk-3-dev libxrandr-dev libxinerama-dev libxcursor-dev uuid-dev libfontconfig1-dev libgl1-mesa-dev libglu1-mesa-dev
-
-      - name: Setup Emscripten SDK
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 'latest'
-          actions-cache-folder: 'emsdk-cache'
-
-      - name: Restore compiled blitz3d-ng and LLVM cache
-        id: cache-blitz3d
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            blitz3d-ng/build
-            blitz3d-ng/_release*
-            blitz3d-ng/deps
-          key: blitz3d-linux-latest-v1
-          restore-keys: |
-            blitz3d-linux-latest-
-
-      - name: Patch runtime.cpp and build game
+- name: Patch runtime.cpp and build game
         run: |
           git submodule update --init --recursive
           grep -q '#include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp || sed -i '1i #include <iterator>' blitz3d-ng/src/runtime/base/runtime.cpp
+          python3 -c '
+          import os, re
+          root = "upstream-scpcb"
+          files = {}
+          for dirpath, _, filenames in os.walk(root):
+              for f in filenames:
+                  rel = os.path.relpath(os.path.join(dirpath, f), root)
+                  files[rel.lower().replace("\\", "/")] = rel.replace("\\", "/")
+          for dirpath, _, filenames in os.walk(root):
+              for f in filenames:
+                  if f.lower().endswith(".bb"):
+                      p = os.path.join(dirpath, f)
+                      txt = open(p, "r", encoding="latin1").read()
+                      def repl(m):
+                          inc = m.group(2).replace("\\", "/")
+                          cur_dir = os.path.relpath(dirpath, root).replace("\\", "/")
+                          cand = os.path.normpath(os.path.join(cur_dir, inc)).replace("\\", "/").lstrip("./")
+                          if cand.lower() in files:
+                              real = files[cand.lower()]
+                              rel_back = os.path.relpath(real, cur_dir).replace("\\", "/")
+                              return f"{m.group(1)}\"{rel_back}\""
+                          return m.group(0)
+                      new_txt = re.sub(r"(?i)(Include\s*)\"([^\"]+)\"", repl, txt)
+                      if new_txt != txt:
+                          open(p, "w", encoding="latin1").write(new_txt)
+          '
           python3 build.py
-
-      - name: Save compiled blitz3d-ng and LLVM cache (even on failure)
-        if: always() && steps.cache-blitz3d.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            blitz3d-ng/build
-            blitz3d-ng/_release*
-            blitz3d-ng/deps
-          key: blitz3d-linux-latest-v1
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload webgame artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: './webgame'
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
