@@ -94,6 +94,71 @@ jobs:
             blitz3d-ng/deps
           key: blitz3d-linux-latest-v2
 
+      - name: Add about:blank launcher and reload prompt
+        run: |
+          python3 << 'EOF'
+          import pathlib
+          p = pathlib.Path("webgame/index.html")
+          if p.exists():
+              html = p.read_text(encoding="utf-8")
+              script = """<script>
+          (function () {
+            function attachReloadGuard(win) {
+              try {
+                win.addEventListener('beforeunload', function (e) {
+                  e.preventDefault();
+                  e.returnValue = '';
+                });
+              } catch (err) {}
+            }
+            attachReloadGuard(window);
+
+            if (window === window.top) {
+              function openCloakedTab() {
+                const win = window.open('about:blank', '_blank');
+                if (!win) return false;
+                win.document.open();
+                win.document.write(`<!DOCTYPE html>
+          <html>
+          <head>
+            <title>New Tab</title>
+            <style>
+              html, body, iframe { margin: 0; padding: 0; width: 100%; height: 100%; border: none; overflow: hidden; background: #000; }
+            </style>
+          </head>
+          <body>
+            <iframe src="${location.href}" allow="autoplay; fullscreen; gamepad; cross-origin-isolated"></iframe>
+            <script>
+              window.addEventListener('beforeunload', function (e) {
+                e.preventDefault();
+                e.returnValue = '';
+              });
+            <\/script>
+          </body>
+          </html>`);
+                win.document.close();
+                return true;
+              }
+
+              window.addEventListener('DOMContentLoaded', function () {
+                if (!openCloakedTab()) {
+                  const btn = document.createElement('button');
+                  btn.textContent = 'Launch Game';
+                  btn.style.cssText = 'position:fixed;inset:0;margin:auto;width:200px;height:56px;font-size:18px;z-index:99999;cursor:pointer;';
+                  btn.onclick = openCloakedTab;
+                  document.body.appendChild(btn);
+                }
+              });
+            }
+          })();
+          </script>"""
+              if "openCloakedTab" not in html:
+                  html = html.replace("</body>", script + "\n</body>") if "</body>" in html else html + "\n" + script
+                  p.write_text(html, encoding="utf-8")
+          EOF
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
