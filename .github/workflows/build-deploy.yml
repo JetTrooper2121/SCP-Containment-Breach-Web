@@ -29,18 +29,28 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Restore built webgame cache
+        id: cache-webgame
+        uses: actions/cache@v4
+        with:
+          path: webgame
+          key: webgame-built-${{ hashFiles('build.py', '.gitmodules') }}-v1
+
       - name: Install Linux build dependencies
+        if: steps.cache-webgame.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build git autoconf libtool gettext autopoint gperf clang pkg-config libxml2-dev zlib1g-dev libgtk-3-dev libxrandr-dev libxinerama-dev libxcursor-dev uuid-dev libfontconfig1-dev libgl1-mesa-dev libglu1-mesa-dev
 
       - name: Setup Emscripten SDK
+        if: steps.cache-webgame.outputs.cache-hit != 'true'
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: latest
           actions-cache-folder: emsdk-cache
 
       - name: Restore compiled blitz3d-ng and LLVM cache
+        if: steps.cache-webgame.outputs.cache-hit != 'true'
         id: cache-blitz3d
         uses: actions/cache/restore@v4
         with:
@@ -53,6 +63,7 @@ jobs:
             blitz3d-linux-latest-
 
       - name: Patch runtime.cpp, fix include casing, and build game
+        if: steps.cache-webgame.outputs.cache-hit != 'true'
         run: |
           git submodule update --init --recursive
           rm -rf blitz3d-ng/build/webgpu-emscripten-jspi-release/CMakeCache.txt blitz3d-ng/build/webgpu-emscripten-jspi-release/CMakeFiles
@@ -83,16 +94,6 @@ jobs:
                           open(p, "w", encoding="latin1").write(new_txt)
           EOF
           python3 build.py
-
-      - name: Save compiled blitz3d-ng and LLVM cache
-        if: always() && steps.cache-blitz3d.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            blitz3d-ng/build
-            blitz3d-ng/_release*
-            blitz3d-ng/deps
-          key: blitz3d-linux-latest-v2
 
       - name: Add about:blank launcher and reload prompt
         run: |
@@ -157,8 +158,6 @@ jobs:
                   p.write_text(html, encoding="utf-8")
           EOF
 
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
